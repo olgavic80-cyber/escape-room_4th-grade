@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Night at the Zoo - English Escape Room</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0b1026;color:#e2e8f0;font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;overflow-x:hidden}
+.screen{display:none;width:100%;max-width:960px;padding:20px;flex-direction:column;align-items:center}
+.screen.active{display:flex}
+h1{color:#fbbf24;font-size:clamp(1.4rem,4vw,2rem);text-align:center;margin-bottom:8px;text-shadow:0 0 20px rgba(251,191,36,0.3)}
+.subtitle{color:#94a3b8;font-size:clamp(0.9rem,2.5vw,1.1rem);text-align:center;margin-bottom:20px}
+.header-bar{width:100%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;padding:0 10px}
+.progress-wrap{flex:1;min-width:200px}
+.progress-label{font-size:0.9rem;color:#94a3b8;margin-bottom:4px}
+.progress-track{width:100%;height:8px;background:#1e293b;border-radius:4px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fbbf24,#f59e0b);border-radius:4px;transition:width 0.4s ease}
+.btn{padding:10px 24px;border:2px solid #fbbf24;background:transparent;color:#fbbf24;border-radius:8px;font-size:1rem;cursor:pointer;transition:all 0.2s;font-weight:600}
+.btn:hover,.btn:active{background:#fbbf24;color:#0b1026}
+.scene-wrapper{width:100%;position:relative;margin:10px 0}
+@media(min-width:700px){
+.scene-wrapper{overflow:hidden}
+.scene-inner{width:100%;aspect-ratio:16/9;position:relative}
+}
+@media(max-width:699px){
+.scene-wrapper{overflow-x:auto;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory}
+.scene-hint{display:block!important}
+.scene-inner{width:max-content;height:calc(100vw * 9/16);min-width:calc(100vw * 16/9);aspect-ratio:16/9;position:relative;scroll-snap-align:center}
+}
+.scene-hint{display:none;text-align:center;color:#64748b;font-size:0.85rem;margin-top:4px}
+.room-img{width:100%;height:100%;object-fit:cover;display:block;border-radius:12px}
+.marker{position:absolute;width:46px;height:46px;border-radius:50%;border:2px solid #fbbf24;background:rgba(11,16,38,0.7);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:10;transform:translate(-50%,-50%);transition:border-color 0.3s,box-shadow 0.3s}
+.marker svg{width:22px;height:22px;fill:none;stroke:#fbbf24;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.marker.pulse{animation:pulseGlow 2s ease-in-out infinite}
+@keyframes pulseGlow{0%,100%{box-shadow:0 0 8px rgba(251,191,36,0.4)}50%{box-shadow:0 0 20px rgba(251,191,36,0.8)}}
+.marker.solved{border-color:#22c55e;animation:none}
+.marker.solved svg{stroke:#22c55e}
+.marker.door-marker{border-color:#fbbf24}
+.marker.door-marker.unlocked{border-color:#22c55e;animation:none}
+.marker.door-marker.unlocked svg{stroke:#22c55e}
+.marker-label{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:rgba(11,16,38,0.9);color:#fbbf24;padding:4px 10px;border-radius:6px;font-size:0.78rem;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity 0.2s;border:1px solid rgba(251,191,36,0.3)}
+.marker:hover .marker-label,.marker.touched .marker-label{opacity:1}
+.modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);z-index:100;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-overlay.active{display:flex}
+.modal{background:#1e293b;border:2px solid #fbbf24;border-radius:16px;padding:26px;max-width:540px;width:100%;max-height:90vh;overflow-y:auto;position:relative}
+.modal h2{color:#fbbf24;font-size:1.5rem;margin-bottom:14px}
+.modal p{color:#cbd5e1;line-height:1.6;margin-bottom:18px;font-size:1.3rem}
+.modal-input{width:100%;padding:14px 18px;border:2px solid #334155;border-radius:8px;background:#0f172a;color:#e2e8f0;font-size:1.25rem;margin-bottom:14px;outline:none;transition:border-color 0.2s}
+.modal-input:focus{border-color:#fbbf24}
+.modal-options{display:flex;flex-direction:column;gap:10px;margin-bottom:18px}
+.modal-option{padding:14px 18px;border:2px solid #334155;border-radius:8px;background:#0f172a;color:#e2e8f0;cursor:pointer;font-size:1.2rem;transition:all 0.2s;text-align:left}
+.modal-option:hover,.modal-option.selected{border-color:#fbbf24;background:#1e293b}
+.modal-option.correct{border-color:#22c55e;background:rgba(34,197,94,0.1)}
+.modal-option.wrong{border-color:#ef4444;background:rgba(239,68,68,0.1)}
+.modal-feedback{padding:14px 18px;border-radius:8px;margin-bottom:14px;font-size:1.1rem;line-height:1.5}
+.modal-feedback.correct{background:rgba(34,197,94,0.15);border:1px solid #22c55e;color:#86efac}
+.modal-feedback.wrong{background:rgba(239,68,68,0.15);border:1px solid #ef4444;color:#fca5a5}
+.modal-actions{display:flex;gap:10px;flex-wrap:wrap}
+.modal-btn{padding:10px 22px;border-radius:8px;font-size:1.05rem;cursor:pointer;border:2px solid transparent;transition:all 0.2s;font-weight:600}
+.modal-btn-primary{background:#fbbf24;color:#0b1026;border-color:#fbbf24}
+.modal-btn-primary:hover{background:#f59e0b}
+.modal-btn-secondary{background:transparent;color:#94a3b8;border-color:#334155}
+.modal-btn-secondary:hover{border-color:#94a3b8;color:#e2e8f0}
+.modal-hints{margin-top:14px}
+.modal-hint-btn{background:none;border:none;color:#64748b;font-size:0.95rem;cursor:pointer;padding:4px 0}
+.modal-hint-btn:hover{color:#94a3b8}
+.modal-hint-text{color:#94a3b8;font-size:1.05rem;margin-top:6px;display:none}
+.modal-hint-text.visible{display:block}
+.setup-coords{position:fixed;bottom:10px;right:10px;background:rgba(11,16,38,0.9);color:#fbbf24;padding:8px 14px;border-radius:8px;font-size:0.85rem;border:1px solid rgba(251,191,36,0.3);z-index:200;display:none;pointer-events:none}
+.confirm-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:150;display:none;align-items:center;justify-content:center;padding:20px}
+.confirm-overlay.active{display:flex}
+.confirm-box{background:#1e293b;border:2px solid #fbbf24;border-radius:12px;padding:24px;max-width:420px;width:100%;text-align:center}
+.confirm-box p{color:#cbd5e1;margin-bottom:20px;font-size:1.1rem}
+.confirm-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.legend{text-align:center;color:#94a3b8;font-size:1.15rem;line-height:1.8;margin-bottom:24px;max-width:620px}
+.legend strong{color:#fbbf24}
+.final-list{text-align:left;color:#cbd5e1;line-height:2;margin-bottom:24px;max-width:560px;font-size:1.05rem}
+.final-list li{list-style:none;padding-left:28px;position:relative}
+.final-list li svg{position:absolute;left:0;top:6px;width:18px;height:18px;stroke:#22c55e;fill:none;stroke-width:2.5}
+.bottom-bar{width:100%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:10px;padding:0 10px}
+.bottom-hint{color:#64748b;font-size:0.9rem}
+.bottom-buttons{display:flex;gap:8px}
+.img-error-msg{text-align:center;color:#94a3b8;padding:40px 20px;font-size:1.1rem}
+.journal-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #334155;font-size:1.1rem}
+.journal-item.done{color:#86efac}
+.journal-item.todo{color:#94a3b8}
+.journal-item svg{width:20px;height:20px;flex:none;fill:none;stroke-width:2.5}
+</style>
+</head>
+<body>
+
+<div id="start-screen" class="screen active">
+<h1>Night at the Zoo!</h1>
+<p class="subtitle">English · Grade 4 · Module 4 "At the Zoo!"</p>
+<div class="legend">
+<strong>The story:</strong> At night the zoo systems broke down.<br>
+Click the <strong>glowing markers</strong> to fix each system.<br>
+When all <strong>5 systems</strong> are restored, the <strong>exit door</strong> opens.<br><br>
+<strong>Grammar:</strong> Present Simple, Present Continuous, Past Simple (was/were, -ed)<br>
+<strong>Vocabulary:</strong> Zoo animals
+</div>
+<button class="btn" onclick="startGame()">Start</button>
+</div>
+
+<div id="game-screen" class="screen">
+<div class="header-bar">
+<div class="progress-wrap">
+<div class="progress-label">Systems: <span id="progress-count">0</span>/5</div>
+<div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+</div>
+</div>
+<div class="scene-wrapper">
+<div class="scene-inner" id="scene">
+<img class="room-img" src="room.png" alt="Night zoo control room" onerror="this.parentElement.innerHTML='<div class=\'img-error-msg\'>Please put the file room.png in the same folder as this HTML file.</div>'">
+</div>
+<div class="scene-hint">&larr; swipe the room &rarr;</div>
+</div>
+<div class="bottom-bar">
+<span class="bottom-hint" id="bottom-hint">Click a glowing marker to fix a system</span>
+<div class="bottom-buttons">
+<button class="btn" style="padding:6px 14px;font-size:0.85rem" onclick="openJournal()">Journal</button>
+<button class="btn" style="padding:6px 14px;font-size:0.85rem" onclick="confirmReset()">Restart</button>
+</div>
+</div>
+</div>
+
+<div id="final-screen" class="screen">
+<h1>Zoo Rescued!</h1>
+<p class="subtitle">All systems are restored. Well done!</p>
+<ul class="final-list" id="final-list"></ul>
+<button class="btn" onclick="confirmReset()">Play Again</button>
+</div>
+
+<div class="modal-overlay" id="task-modal">
+<div class="modal">
+<h2 id="modal-title"></h2>
+<p id="modal-question"></p>
+<div id="modal-input-area"></div>
+<div id="modal-feedback"></div>
+<div class="modal-actions">
+<button class="modal-btn modal-btn-primary" id="modal-check" onclick="checkAnswer()">Check</button>
+<button class="modal-btn modal-btn-secondary" onclick="closeModal()">Close</button>
+</div>
+<div class="modal-hints">
+<button class="modal-hint-btn" id="hint-btn-1" onclick="showHint(1)">Hint 1</button>
+<p class="modal-hint-text" id="hint-text-1"></p>
+<button class="modal-hint-btn" id="hint-btn-2" onclick="showHint(2)">Hint 2</button>
+<p class="modal-hint-text" id="hint-text-2"></p>
+</div>
+</div>
+</div>
+
+<div class="confirm-overlay" id="confirm-overlay">
+<div class="confirm-box">
+<p>Restart the game? All progress will be lost.</p>
+<div class="confirm-actions">
+<button class="btn" onclick="doReset()">Yes, restart</button>
+<button class="btn" style="border-color:#334155;color:#94a3b8" onclick="hideConfirm()">Cancel</button>
+</div>
+</div>
+</div>
+
+<div class="modal-overlay" id="journal-modal">
+<div class="modal">
+<h2>Task Journal</h2>
+<div id="journal-content"></div>
+<div class="modal-actions" style="margin-top:16px">
+<button class="modal-btn modal-btn-secondary" onclick="closeJournal()">Close</button>
+</div>
+</div>
+</div>
+
+<div class="setup-coords" id="setup-coords"></div>
+
+<script>
+const icons={
+board:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="9" x2="9" y2="21"/><circle cx="6" cy="6" r="1" fill="#fbbf24"/><circle cx="15" cy="6" r="1" fill="#fbbf24"/></svg>',
+camera:'<svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l4-2v8l-4-2z"/><circle cx="9" cy="12" r="2"/></svg>',
+map:'<svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>',
+book:'<svg viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 012-2h5l1 1h5a2 2 0 012 2v14"/><path d="M4 19h8"/><path d="M12 4v15"/><path d="M12 19h5a2 2 0 002-2V5a2 2 0 00-2-2h-5"/></svg>',
+encyclopedia:'<svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="1"/><rect x="7" y="4" width="10" height="16" rx="1" fill="none" stroke="#fbbf24" stroke-width="1"/><circle cx="12" cy="10" r="2"/><path d="M10 14h4"/></svg>',
+lock:'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>',
+unlock:'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 017.5-2"/></svg>',
+check:'<svg viewBox="0 0 24 24"><polyline points="4 12 9 17 20 6"/></svg>',
+circle:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>'
+};
+
+const tasks=[
+{id:0,name:'Feeding Schedule Board',icon:'board',left:8,top:28,type:'choice',
+question:'Choose the correct question about the zookeeper\'s daily routine:<br><em>"___ he ___ the animals every day?"</em>',
+options:['Does / feeds','Does / feed','Do / feeds'],correct:1,
+hint1:'After \'does\' the verb doesn\'t change.',hint2:'\'He\' needs \'does\', not \'do\'.',
+explainOk:'Correct! After \'does\' the verb is in the base form: Does he feed...',
+explainFail:'Wrong! After \'does\' you can\'t add -s. Correct: Does he feed...'},
+{id:1,name:'Security Cameras',icon:'camera',left:30,top:52,type:'input',
+question:'Correct the sentence:<br><em>"Look! The seal is clap."</em><br>Type the correct form of the verb:',
+correctAnswers:['clapping'],
+hint1:'Double the last consonant before -ing.',hint2:'Clap → clap + p + ing = clapping.',
+explainOk:'Great! Clap becomes clapping with a double p.',
+explainFail:'Don\'t forget to double the p in clapping! Correct: is clapping.'},
+{id:2,name:'Zoo Map',icon:'map',left:58,top:32,type:'input',
+question:'Fill in was or were:<br><em>"The hippos ___ at the zoo last week."</em>',
+correctAnswers:['were'],
+hint1:'Hippos is plural.',hint2:'For \'they\' in the past tense we use \'were\'.',
+explainOk:'Correct! Plural needs \'were\'.',
+explainFail:'Hippos means \'they\', so we need \'were\', not \'was\'.',
+},
+{id:3,name:'Vet\'s Logbook',icon:'book',left:50,top:78,type:'choice',
+question:'Choose the correct past form of the verb \'try\':<br><em>"The vet ___ to help the giraffe yesterday."</em>',
+options:['tryed','tried','triyed'],correct:1,
+hint1:'Change \'y\' to \'i\' and add -ed.',hint2:'Try → tried.',
+explainOk:'Well done! Try → tried with y changed to i.',
+explainFail:'Wrong! For verbs ending in consonant + y we change y to i: tried.'},
+{id:4,name:'Animal Encyclopedia',icon:'encyclopedia',left:88,top:68,type:'input',
+question:'Name the animal:<br><em>"This animal has a long neck and eats leaves from tall trees."</em>',
+correctAnswers:['giraffe','a giraffe'],
+hint1:'This animal is in the module "At the Zoo!".',hint2:'It\'s tall and eats leaves from trees.',
+explainOk:'Exactly! It\'s a giraffe — the tallest animal.',
+explainFail:'This animal with a long neck is a giraffe.'}
+];
+
+const door={left:82,top:45,name:'Exit Door'};
+let solved=new Set();
+let currentTask=null;
+let selectedOption=null;
+let setupMode=false;
+
+function init(){
+if(window.location.hash==='#setup')setupMode=true;
+const saved=localStorage.getItem('zoo_escape_solved');
+if(saved){try{solved=new Set(JSON.parse(saved))}catch(e){}}
+renderMarkers();
+updateProgress();
+buildFinalList();
+if(solved.size===5){
+document.getElementById('start-screen').classList.remove('active');
+document.getElementById('game-screen').classList.add('active');
+document.getElementById('final-screen').classList.add('active');
+}else if(solved.size>0){
+document.getElementById('start-screen').classList.remove('active');
+document.getElementById('game-screen').classList.add('active');
+}
+}
+
+function buildFinalList(){
+const ul=document.getElementById('final-list');
+ul.innerHTML='';
+const items=[
+'Present Simple: questions with does + base verb',
+'Present Continuous: clap to clapping (double consonant)',
+'Past Simple to be: hippos were (plural)',
+'Past Simple regular verbs: try to tried (y to i + ed)',
+'Vocabulary: giraffe, the animal with a long neck'
+];
+items.forEach(t=>{
+const li=document.createElement('li');
+li.innerHTML=icons.check+'<span>'+t+'</span>';
+ul.appendChild(li);
+});
+}
+
+function renderMarkers(){
+const scene=document.getElementById('scene');
+document.querySelectorAll('.marker').forEach(m=>m.remove());
+tasks.forEach(t=>{
+const m=document.createElement('div');
+m.className='marker pulse'+(solved.has(t.id)?' solved':'');
+m.style.left=t.left+'%';
+m.style.top=t.top+'%';
+m.innerHTML=(solved.has(t.id)?icons.check:icons[t.icon])+'<span class="marker-label">'+t.name+'</span>';
+m.onclick=function(e){e.stopPropagation();if(!solved.has(t.id))openTask(t);};
+m.addEventListener('touchstart',function(){this.classList.add('touched');setTimeout(()=>this.classList.remove('touched'),1500)});
+scene.appendChild(m);
+});
+const dm=document.createElement('div');
+dm.className='marker door-marker pulse'+(solved.size===5?' unlocked':'');
+dm.style.left=door.left+'%';
+dm.style.top=door.top+'%';
+dm.innerHTML=(solved.size===5?icons.unlock:icons.lock)+'<span class="marker-label">'+door.name+'</span>';
+dm.onclick=function(e){e.stopPropagation();openDoor();};
+dm.addEventListener('touchstart',function(){this.classList.add('touched');setTimeout(()=>this.classList.remove('touched'),1500)});
+scene.appendChild(dm);
+}
+
+function updateProgress(){
+document.getElementById('progress-count').textContent=solved.size;
+document.getElementById('progress-fill').style.width=(solved.size/5*100)+'%';
+}
+
+function startGame(){
+document.getElementById('start-screen').classList.remove('active');
+document.getElementById('game-screen').classList.add('active');
+}
+
+function openTask(task){
+currentTask=task;
+selectedOption=null;
+document.getElementById('modal-title').textContent=task.name;
+document.getElementById('modal-question').innerHTML=task.question;
+document.getElementById('modal-feedback').innerHTML='';
+document.getElementById('modal-feedback').className='';
+document.getElementById('hint-text-1').textContent=task.hint1;
+document.getElementById('hint-text-1').classList.remove('visible');
+document.getElementById('hint-text-2').textContent=task.hint2;
+document.getElementById('hint-text-2').classList.remove('visible');
+document.getElementById('hint-btn-1').style.display='';
+document.getElementById('hint-btn-2').style.display='';
+const area=document.getElementById('modal-input-area');
+area.innerHTML='';
+if(task.type==='choice'){
+const opts=document.createElement('div');
+opts.className='modal-options';
+task.options.forEach((o,i)=>{
+const btn=document.createElement('div');
+btn.className='modal-option';
+btn.textContent=o;
+btn.onclick=function(){
+document.querySelectorAll('.modal-option').forEach(b=>b.classList.remove('selected'));
+btn.classList.add('selected');
+selectedOption=i;
+};
+opts.appendChild(btn);
+});
+area.appendChild(opts);
+}else{
+const inp=document.createElement('input');
+inp.className='modal-input';
+inp.type='text';
+inp.inputMode='decimal';
+inp.placeholder='Type your answer...';
+inp.id='task-input';
+area.appendChild(inp);
+}
+document.getElementById('task-modal').classList.add('active');
+}
+
+function checkAnswer(){
+const task=currentTask;
+const fb=document.getElementById('modal-feedback');
+let correct=false;
+if(task.type==='choice'){
+if(selectedOption===null)return;
+correct=selectedOption===task.correct;
+document.querySelectorAll('.modal-option').forEach((b,i)=>{
+b.classList.remove('correct','wrong');
+if(i===task.correct)b.classList.add('correct');
+if(i===selectedOption&&!correct)b.classList.add('wrong');
+});
+}else{
+const val=document.getElementById('task-input').value.trim().toLowerCase();
+correct=task.correctAnswers.some(a=>val===a.toLowerCase());
+}
+if(correct){
+fb.className='modal-feedback correct';
+fb.textContent=task.explainOk;
+solved.add(task.id);
+localStorage.setItem('zoo_escape_solved',JSON.stringify([...solved]));
+renderMarkers();
+updateProgress();
+document.getElementById('modal-check').style.display='none';
+if(solved.size===5){
+document.getElementById('bottom-hint').textContent='All systems restored! Click the door to leave.';
+}
+}else{
+fb.className='modal-feedback wrong';
+fb.textContent=task.explainFail;
+}
+}
+
+function showHint(n){
+document.getElementById('hint-text-'+n).classList.add('visible');
+document.getElementById('hint-btn-'+n).style.display='none';
+}
+
+function closeModal(){
+document.getElementById('task-modal').classList.remove('active');
+document.getElementById('modal-check').style.display='';
+currentTask=null;
+selectedOption=null;
+}
+
+function openDoor(){
+if(solved.size<5){
+document.getElementById('modal-title').textContent=door.name;
+document.getElementById('modal-question').innerHTML='The door is locked. Systems restored: <strong>'+solved.size+'/5</strong>. Fix all systems to open the exit.';
+document.getElementById('modal-input-area').innerHTML='';
+document.getElementById('modal-feedback').innerHTML='';
+document.getElementById('modal-feedback').className='';
+document.getElementById('hint-btn-1').style.display='none';
+document.getElementById('hint-btn-2').style.display='none';
+document.getElementById('modal-check').style.display='none';
+document.getElementById('task-modal').classList.add('active');
+return;
+}
+document.getElementById('game-screen').classList.remove('active');
+document.getElementById('final-screen').classList.add('active');
+}
+
+function openJournal(){
+const jc=document.getElementById('journal-content');
+jc.innerHTML='';
+tasks.forEach(t=>{
+const div=document.createElement('div');
+div.className='journal-item '+(solved.has(t.id)?'done':'todo');
+div.innerHTML=(solved.has(t.id)?icons.check:icons.circle)+'<span>'+t.name+'</span>';
+jc.appendChild(div);
+});
+document.getElementById('journal-modal').classList.add('active');
+}
+
+function closeJournal(){
+document.getElementById('journal-modal').classList.remove('active');
+}
+
+function confirmReset(){
+document.getElementById('confirm-overlay').classList.add('active');
+}
+
+function hideConfirm(){
+document.getElementById('confirm-overlay').classList.remove('active');
+}
+
+function doReset(){
+solved.clear();
+localStorage.removeItem('zoo_escape_solved');
+hideConfirm();
+closeModal();
+closeJournal();
+document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+document.getElementById('start-screen').classList.add('active');
+renderMarkers();
+updateProgress();
+document.getElementById('bottom-hint').textContent='Click a glowing marker to fix a system';
+}
+
+if(setupMode){
+document.getElementById('scene').addEventListener('click',function(e){
+const rect=this.getBoundingClientRect();
+const x=Math.round((e.clientX-rect.left)/rect.width*100);
+const y=Math.round((e.clientY-rect.top)/rect.height*100);
+const el=document.getElementById('setup-coords');
+el.textContent='left: '+x+'%, top: '+y+'%';
+el.style.display='block';
+});
+}
+
+init();
+</script>
+</body>
+</html>
